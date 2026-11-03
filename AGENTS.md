@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Registrar operations live in src/lib/registrar.functions.ts; matric numbers come only from the DB function registrar_next_matric so concurrent saves never collide.
