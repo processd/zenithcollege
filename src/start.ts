@@ -62,10 +62,13 @@ const remoteBackendRelay = createMiddleware().server(async ({ request, handlerTy
   headers.set("origin", remoteBase);
 
   const method = request.method.toUpperCase();
-  const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+  const hasBody = method !== "GET" && method !== "HEAD";
+  const init: RequestInit = hasBody
+    ? { method, headers, body: await request.arrayBuffer(), redirect: "manual" }
+    : { method, headers, redirect: "manual" };
 
   try {
-    return await fetch(upstream, { method, headers, body, redirect: "manual" });
+    return await fetch(upstream, init);
   } catch (error) {
     console.error("[remote-backend-relay] upstream call failed:", error);
     throw new Error(
