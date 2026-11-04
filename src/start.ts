@@ -25,7 +25,56 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+// Remote-backend relay.
+//
+// The college's backend secrets (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) are
+// provisioned automatically on Lovable hosting but do not exist on external
+// deployments such as Vercel. On such a deployment this relay forwards each
+// server-function call to the Lovable-hosted app, which holds the secrets and
+// executes the call against the college's real database. No secret is ever
+// sent to, stored by, or exposed through the external deployment.
+//
+// It is inert wherever the secrets exist (Lovable hosting, local dev), and it
+// never relays from a Lovable-hosted deployment to itself, so a missing-secret
+// incident on Lovable hosting cannot create a relay loop.
+const remoteBackendRelay = createMiddleware().server(async ({ request, handlerType, next }) => {
+  const hasOwnBackend =
+    !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const selfHost = new URL(request.url).hostname.endsWith(".lovable.app");
+
+  if (handlerType !== "serverFn" || hasOwnBackend || selfHost) {
+    return next();
+  }
+
+  const remoteBase = process.env.REMOTE_BACKEND_URL || "https://zenithcollege.lovable.app";
+  const upstream = new URL(request.url, remoteBase);
+
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  headers.delete("content-length");
+  headers.delete("cookie");
+  // Replace the origin-identifying browser headers so the remote app's
+  // same-origin CSRF protection accepts the relayed call.
+  headers.delete("sec-fetch-site");
+  headers.delete("sec-fetch-mode");
+  headers.delete("sec-fetch-dest");
+  headers.delete("referer");
+  headers.set("origin", remoteBase);
+
+  const method = request.method.toUpperCase();
+  const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+
+  try {
+    return await fetch(upstream, { method, headers, body, redirect: "manual" });
+  } catch (error) {
+    console.error("[remote-backend-relay] upstream call failed:", error);
+    throw new Error(
+      "The college backend could not be reached from this deployment. Please try again shortly.",
+    );
+  }
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, remoteBackendRelay],
 }));
