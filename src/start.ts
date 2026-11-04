@@ -39,14 +39,14 @@ const csrfMiddleware = createCsrfMiddleware({
 // incident on Lovable hosting cannot create a relay loop.
 const remoteBackendRelay = createMiddleware().server(async ({ request, handlerType, next }) => {
   const hasOwnBackend =
-    !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+    !!process.env['SUPABASE_URL'] && !!process.env['SUPABASE_SERVICE_ROLE_KEY'];
   const selfHost = new URL(request.url).hostname.endsWith(".lovable.app");
 
   if (handlerType !== "serverFn" || hasOwnBackend || selfHost) {
     return next();
   }
 
-  const remoteBase = process.env.REMOTE_BACKEND_URL || "https://zenithcollege.lovable.app";
+  const remoteBase = process.env['REMOTE_BACKEND_URL'] || "https://zenithcollege.lovable.app";
   const upstream = new URL(request.url, remoteBase);
 
   const headers = new Headers(request.headers);
