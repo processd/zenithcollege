@@ -40,7 +40,11 @@ const csrfMiddleware = createCsrfMiddleware({
 const remoteBackendRelay = createMiddleware().server(async ({ request, handlerType, next }) => {
   const hasOwnBackend =
     !!process.env['SUPABASE_URL'] && !!process.env['SUPABASE_SERVICE_ROLE_KEY'];
-  const selfHost = new URL(request.url).hostname.endsWith(".lovable.app");
+  const host =
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    new URL(request.url).hostname;
+  const selfHost = /(^|\.)lovable\.app$/i.test(host);
 
   if (handlerType !== "serverFn" || hasOwnBackend || selfHost) {
     return next();
